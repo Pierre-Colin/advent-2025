@@ -11,6 +11,7 @@
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License. */
+#include <assert.h>
 #include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,12 +21,20 @@
 
 constexpr size_t SIZE = 20000;
 
-enum mark_result { M_ERROR = -1, M_NEW, M_REMEMBER };
+enum mark_result : char { M_ERROR = -1, M_NEW, M_REMEMBER };
 
 static unsigned long total[2];
+
+// Dynamically allocated array for marking
 static unsigned long * restrict mem;
 static size_t nmem;
+
 static bool error;
+
+// Current range
+static unsigned long min, max;
+
+// Mathematical functions
 
 [[nodiscard]]
 static inline unsigned
@@ -49,9 +58,11 @@ pow10(unsigned n) [[unsequenced]]
 	return acc;
 }
 
+/* Smallest power of 10 greater than N.  Equivalent to pow10(ndigits(N)) but
+   better optimized. */
 [[nodiscard]]
 static inline unsigned long
-getshift(unsigned long n)
+getshift(unsigned long n) [[unsequenced]]
 {
 	register unsigned long acc = 1;
 	while (n) {
@@ -61,6 +72,7 @@ getshift(unsigned long n)
 	return acc;
 }
 
+// Computes one past the greatest pattern to try to detect an invalid ID.
 [[nodiscard]]
 static inline unsigned long
 getlimit(const unsigned long max) [[unsequenced]]
@@ -69,10 +81,14 @@ getlimit(const unsigned long max) [[unsequenced]]
 	const div_t d = div(ndigits(max), 2);
 	return pow10(d.quot + d.rem);
 }
+
+// Data operations
 
+// Marks ID as being already counted in the current range.
 static enum mark_result
 mark(const unsigned long id)
 {
+	assert(mem);
 	// Binary search
 	register size_t lo = 0, hi = nmem;
 	while (lo < hi) {
@@ -84,8 +100,6 @@ mark(const unsigned long id)
 		else
 			return M_REMEMBER;
 	}
-	if (nmem && mem[lo] == id)
-		return M_REMEMBER;
 	if (nmem >= SIZE)
 		return M_ERROR;
 	memmove(&mem[lo + 1], &mem[lo], sizeof (unsigned long[nmem++ - lo]));
@@ -93,17 +107,28 @@ mark(const unsigned long id)
 	return M_NEW;
 }
 
+/* Increases total[0] and total[1] by the sum of invalid IDs between MIN and
+   MAX.  Sets error to true if total[1] wrapped around or if there was not
+   enough room to mark all invalid IDs.  Swaps min and max if needed.  */
 static inline void
-procrange(const unsigned long min, const unsigned long max)
+procrange()
 {
-	nmem = 0;
+	if (min > max) {
+		const unsigned long tmp = min;
+		min = max;
+		max = tmp;
+	}
+	nmem = 0u; // Clear marked IDs
 	const unsigned long lim = getlimit(max);
-	for (unsigned long x = 1; x < lim; x++) {
-		const unsigned long shift = getshift(x);
-		unsigned long y = x;
-		unsigned c = 1;
+	/* Interestingly, these three register storage-class specifiers were
+	   singlehandedly responsible for a 14% performance improvement at
+	   -O0.  */
+	for (register unsigned long pattern = 1; pattern < lim; pattern++) {
+		const unsigned long shift = getshift(pattern);
+		register unsigned long y = pattern;
+		register unsigned c = 1;
 		do {
-			y = shift * y + x;
+			y = shift * y + pattern;
 			c++;
 		} while (y < min);
 		while (y <= max) {
@@ -117,34 +142,31 @@ procrange(const unsigned long min, const unsigned long max)
 			}
 			if (c++ == 2)
 				total[0] += y;
-			y = shift * y + x;
+			y = shift * y + pattern;
 		}
 	}
 }
 
-int main()
+int
+main()
 {
 	if (!(mem = malloc(sizeof (unsigned long[SIZE])))) {
 		puts("Error\nError");
 		return EXIT_FAILURE;
 	}
-	unsigned long min, max;
 	int r;
-	while ((r = scanf(" %lu-%lu,", &min, &max)) != EOF) {
-		if (r != 2 || min > max) {
+	while ((r = scanf("%lu-%lu,", &min, &max)) != EOF) {
+		if (r != 2) {
 			fputs("Input format error.\n", stderr);
 			free(mem);
 			return EXIT_FAILURE;
 		}
-		procrange(min, max);
+		procrange();
 	}
 	free(mem);
 	if (ferror(stdin)) {
 		fputs("Input error.\n", stderr);
 		return EXIT_FAILURE;
 	}
-	if (error)
-		printf("%lu\nError\n", total[0]);
-	else
-		printf("%lu\n%lu\n", total[0], total[1]);
+	printf(error ? "%lu\nError\n" : "%lu\n%lu\n", total[0], total[1]);
 }
