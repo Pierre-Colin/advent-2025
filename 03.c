@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Updates the state m with size N and capacity C by accounting for joltage J.
 static inline bool
 push(const char j, const size_t n, const size_t c, char m[const static c])
 {
@@ -36,13 +37,14 @@ push(const char j, const size_t n, const size_t c, char m[const static c])
 	return false;
 }
 
+// Computes largest joltage from final state
 [[nodiscard]]
 static inline unsigned long
-sum(const size_t n, const char m[const static n]) [[reproducible]]
+mkjolt(size_t n, const char m[static n]) [[reproducible]]
 {
 	register unsigned long acc = 0;
-	for (register size_t i = 0; i < n; i++)
-		acc = 10 * acc + m[i];
+	for (; n; n--)
+		acc = 10 * acc + *m++;
 	return acc;
 }
 
@@ -62,8 +64,8 @@ main()
 			if (push(b, p2n, 12, &mem[2]))
 				p2n++;
 		} else if (r == '\n' && p2n >= 12) {
-			total[0] += sum(2, &mem[0]);
-			if (ckd_add(&total[1], total[1], sum(12, &mem[2])))
+			total[0] += mkjolt(2, &mem[0]);
+			if (ckd_add(&total[1], total[1], mkjolt(12, &mem[2])))
 				wrap = true;
 			p1n = p2n = 0;
 		} else {
@@ -76,8 +78,8 @@ main()
 		return EXIT_FAILURE;
 	}
 	if (p1n) {
-		total[0] += sum(2, &mem[0]);
-		if (ckd_add(&total[1], total[1], sum(12, &mem[2])))
+		total[0] += mkjolt(2, &mem[0]);
+		if (ckd_add(&total[1], total[1], mkjolt(12, &mem[2])))
 			wrap = true;
 	}
 	printf("%lu\n%lu%s\n", total[0], total[1], wrap ? " (wrapped)" : "");

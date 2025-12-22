@@ -15,24 +15,20 @@ These solutions use ISO C23 and aim to observe the following constraints:
    as manual loop vectorization, manual loop unfolding or manual inline
    substitutions.
 
-You may notice that these solutions make liberal use of file-scope and static
-objects.  A lot of these objects were motivated by measurable performance gain
-from their static initialization.
+You may notice that these solutions make liberal use of file-scope objects with
+static storage duration.  A lot of these objects were motivated by measurable
+performance gain from their static initialization.  Another feature used more
+liberally than in most C projects is goto statements.  Those have prevented
+plenty of code duplication as well as a few unnecessary objects with automatic
+storage duration.  They did not cause a single bug that I can remember.
 
-You may also notice that very little dynamic allocation is used, and static
-allocation is preferred.  Static storage duration has one big quality: it has
-no runtime overhead whatsoever for initialization.  This is in contrast to
-dynamic allocation relying on malloc.  I have observed in past Advent of Code
-iterations that reliance on malloc led to substantial performance drop when
-running several puzzles concurrently.  This is because dynamic allocation
-relies on a blocking algorithm which may run fine in a single-threaded
-execution but scales poorly with the number of threads.  I am proud to say this
-will not be an issue this year!
+I have observed in past Advent of Code iterations that reliance on malloc led
+to substantial performance drop when running several puzzles concurrently.
+This is because dynamic allocation relies on a blocking algorithm which may run
+fine in a single-threaded execution but scales poorly with the number of
+threads.  I am proud to say this will not be an issue this year!
 
 For now, each puzzle is provided separately and may be compiled by invoking
 your C compiler like so:
 
 	cc -std=c23 -o advent 08.c
-
-No license or concurrent execution for now.  Solving the puzzles standalone is
-my top priority, and I am already behind...

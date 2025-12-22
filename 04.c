@@ -21,10 +21,18 @@ struct dim { size_t w, h; };
 constexpr size_t SIDE = 240;
 static_assert(SIDE >= 144, "Matrix side too small");
 
+// Subscripting starts at 1 so we don't need bound checks.
+
+// Presence of a roll
 static bool rolls[SIDE][SIDE];
+
+// Number of adjacent rolls
 static char adj[SIDE][SIDE];
+
+// Area that's actially used.
 static struct dim size = { .w = 1, .h = 1 };
 
+// Places a roll.  Updates adj.
 static inline void
 place(const size_t x)
 {
@@ -40,11 +48,12 @@ place(const size_t x)
 	adj[d][r]++;
 }
 
+// Counts accessible rolls
 [[nodiscard]]
 static inline size_t
-accessible() [[reproducible]]
+accessible()
 {
-	static size_t total = 0;
+	static size_t total;
 	for (static size_t y = 1; y < size.h; y++)
 		for (register size_t x = 1; x < size.w; x++)
 			if (ACCESSIBLE_ROLL(x, y))
@@ -52,6 +61,7 @@ accessible() [[reproducible]]
 	return total;
 }
 
+// Removes a roll.  Updates adj.
 static inline void
 rmroll(const size_t x, const size_t y)
 {
@@ -67,6 +77,7 @@ rmroll(const size_t x, const size_t y)
 	adj[d][r]--;
 }
 
+// Removes all accessible rolls.  Counts how many were removed.
 [[nodiscard]]
 static inline size_t
 rmall()
