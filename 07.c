@@ -63,6 +63,4 @@ main()
 		return EXIT_FAILURE;
 	}
 	printf("%llu\n%llu%s\n", count[0], count[1], wrap ? " (wrapped)" : "");
-	if (count[0] != 1649ull || count[1] != 16937871060075ull)
-		return EXIT_FAILURE;
 }

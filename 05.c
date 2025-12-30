@@ -19,9 +19,11 @@ struct range { unsigned long long min, max; };
 
 constexpr size_t SIZE = 256;
 
+// Ranges of fresh product IDs.
 static struct range ranges[SIZE];
 static size_t nr;
 
+// Insert an entry into ranges and merge intersecting ranges.
 static inline void
 push(const struct range r[const restrict static 1])
 {
@@ -52,8 +54,9 @@ push(const struct range r[const restrict static 1])
 	} while (found);
 }
 
+// Decides whether ID is a fresh product.
 static inline bool
-fresh(const unsigned long long id)
+fresh(const unsigned long long id) [[reproducible]]
 {
 	for (register size_t r = 0; r < nr; r++)
 		if (ranges[r].min <= id && id <= ranges[r].max)
@@ -61,6 +64,7 @@ fresh(const unsigned long long id)
 	return false;
 }
 
+// Computes all fresh IDs.  Avoids counting IDs twice thanks to range merging.
 [[nodiscard]]
 static inline unsigned long long
 countall()

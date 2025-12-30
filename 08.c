@@ -12,6 +12,7 @@
    See the License for the specific language governing permissions and
    limitations under the License. */
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -25,14 +26,20 @@ constexpr size_t SIZE = 1024;
 constexpr coord BOUND = 1000000000ull;
 constexpr coord COORD_MAX = ULLONG_MAX;
 static_assert(SIZE_MAX >= 500000ul, "Type size_t too small");
-static_assert(SIZE >= 1000; "Connection array size too small");
+static_assert(SIZE >= 1000, "Connection array size too small");
 static_assert(SIZE <= ((size_t) 1) << (sizeof (size_t) * CHAR_BIT / 2),
               "Connection array size too big");
 
+// Box coordinates.
 static coord boxes[SIZE][3];
+
+// Connections, to be sorted by length.
 static struct connection schedule[SIZE * (SIZE - 1) / 2];
-static size_t nbox, ncirc, nsched;
+
+// Circuits of connected boxes (union-find).
 static struct node circuit[SIZE];
+
+static size_t nbox, ncirc, nsched;
 
 [[nodiscard]]
 static inline coord
@@ -41,6 +48,7 @@ sqr(const long long x) [[unsequenced]]
 	return x * x;
 }
 
+// Used to sort connections by length.
 [[nodiscard]]
 static int
 conncmp(const void *x, const void *y) [[reproducible]]
@@ -49,15 +57,18 @@ conncmp(const void *x, const void *y) [[reproducible]]
 	return (c1->length > c2->length) - (c1->length < c2->length);
 }
 
+/* Finds the representative of a box's circuit, creating a shortcut if
+   possible.  */
 [[nodiscard]]
 static inline size_t
 find_circuit(const size_t i)
 {
-	if (circuit[i].parent != i)
-		return circuit[i].parent = find_circuit(circuit[i].parent);
-	return i;
+	return circuit[i].parent != i ?
+		circuit[i].parent = find_circuit(circuit[i].parent) :
+		i;
 }
 
+// Merges two circuits into one.  Updates ncirc.
 static inline void
 merge_circuit(size_t i, size_t j)
 {

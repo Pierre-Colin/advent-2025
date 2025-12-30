@@ -20,8 +20,13 @@ struct result { unsigned long long sum, prod; };
 constexpr size_t WIDTH = 4096;
 constexpr size_t NUM_PROBLEM = 1024;
 
+// Numbers read vertically.  Zero means the column has no number.
 static unsigned long long vnum[WIDTH];
+
+// Sum and product of numbers read horizontally.
 static struct result hnum[NUM_PROBLEM];
+
+// Totals and wraparound flags
 static unsigned long long total[2];
 static bool wrap[2];
 
